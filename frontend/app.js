@@ -22,6 +22,14 @@ let products = [];
 let options = { categories: [], stores: [] };
 let toastTimer;
 
+function debounce(fn, delay = 250) {
+  let timer;
+  return (...args) => {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => fn(...args), delay);
+  };
+}
+
 const categoryVisuals = {
   "Điện tử": ["🎧", "lavender"],
   "Gia dụng": ["🧋", "mint"],
@@ -81,7 +89,8 @@ function renderProducts() {
         <td><span class="status-pill ${row.product_status === "Active" ? "status-active" : "status-inactive"}"><i></i>${statusLabel(row.product_status)}</span><small class="variant-status-text">PL: ${statusLabel(row.variant_status)}</small></td>
         <td><div class="row-actions">
           <button class="row-action" data-edit="${escapeHtml(row.variant_id)}" aria-label="Sửa ${escapeHtml(row.sku_code)}" title="Sửa sản phẩm / phân loại">✎</button>
-          <button class="row-action delete-action" data-delete="${escapeHtml(row.product_id)}" aria-label="Xóa sản phẩm ${escapeHtml(row.product_name)}" title="Xóa sản phẩm và các phân loại">⌫</button>
+          <button class="row-action delete-action" data-delete-variant="${escapeHtml(row.variant_id)}" aria-label="Xóa phân loại ${escapeHtml(row.sku_code)}" title="Xóa phân loại này">✕</button>
+          <button class="row-action delete-action" data-delete="${escapeHtml(row.product_id)}" aria-label="Xóa sản phẩm ${escapeHtml(row.product_name)}" title="Xóa sản phẩm (khi không còn phân loại/ảnh)">⌫</button>
         </div></td>
       </tr>`;
   }).join("");
@@ -224,6 +233,29 @@ async function loadProductOptions() {
   }
 }
 
+async function updateConnectionStatus() {
+  const topStatus = $("#connection-status");
+  const sidebarTitle = $("#sidebar-status-title");
+  const sidebarDesc = $("#sidebar-status-desc");
+  const sidebarBadge = $("#sidebar-status-badge");
+  try {
+    await api.checkHealth();
+    topStatus.className = "connection-status connected";
+    topStatus.innerHTML = "<i></i> Đã kết nối MySQL";
+    sidebarTitle.textContent = "Kết nối ShopeeDB";
+    sidebarDesc.textContent = "Đang đồng bộ trực tiếp với backend Express & MySQL.";
+    sidebarBadge.className = "mock-badge live";
+    sidebarBadge.innerHTML = "<i></i> LIVE API";
+  } catch (error) {
+    topStatus.className = "connection-status offline";
+    topStatus.innerHTML = "<i></i> Chưa kết nối API";
+    sidebarTitle.textContent = "Mất kết nối API";
+    sidebarDesc.textContent = error?.message || "Kiểm tra backend (cổng 3000) và dịch vụ MySQL.";
+    sidebarBadge.className = "mock-badge offline";
+    sidebarBadge.innerHTML = "<i></i> OFFLINE";
+  }
+}
+
 function showPage(name) {
   $$(".page").forEach((page) => page.classList.toggle("active", page.id === `page-${name}`));
   $$(".nav-item").forEach((item) => item.classList.toggle("active", item.dataset.page === name));
@@ -231,12 +263,13 @@ function showPage(name) {
   if (name === "reports") loadReport();
 }
 
-$("#product-search").addEventListener("input", refreshProducts);
+const debouncedRefreshProducts = debounce(refreshProducts, 250);
+$("#product-search").addEventListener("input", debouncedRefreshProducts);
 ["#category-filter", "#store-filter", "#status-filter", "#min-price-filter", "#max-price-filter"].forEach((selector) => {
   $(selector).addEventListener("change", refreshProducts);
 });
-$("#min-price-filter").addEventListener("input", refreshProducts);
-$("#max-price-filter").addEventListener("input", refreshProducts);
+$("#min-price-filter").addEventListener("input", debouncedRefreshProducts);
+$("#max-price-filter").addEventListener("input", debouncedRefreshProducts);
 $("#clear-product-filters").addEventListener("click", () => {
   $("#product-search").value = "";
   $("#category-filter").value = "";
@@ -279,20 +312,34 @@ $("#product-modal-backdrop").addEventListener("click", (event) => {
 
 $("#products-table-body").addEventListener("click", async (event) => {
   const editButton = event.target.closest("[data-edit]");
+  const deleteVariantButton = event.target.closest("[data-delete-variant]");
   const deleteButton = event.target.closest("[data-delete]");
   if (editButton) {
     const variant = products.find((item) => item.variant_id === editButton.dataset.edit);
     if (variant) openModal(variant);
   }
+  if (deleteVariantButton) {
+    const variant = products.find((item) => item.variant_id === deleteVariantButton.dataset.deleteVariant);
+    if (!variant) return;
+    const confirmed = window.confirm(`Xóa phân loại “${variant.sku_code}” (${variant.variant_id}) của sản phẩm “${variant.product_name}”?`);
+    if (!confirmed) return;
+    try {
+      await api.deleteVariant(variant.variant_id);
+      await refreshProducts();
+      showToast("Đã xóa phân loại.");
+    } catch (error) {
+      showToast(error.message || "Không thể xóa phân loại.", "error");
+    }
+  }
   if (deleteButton) {
     const product = products.find((item) => item.product_id === deleteButton.dataset.delete);
     if (!product) return;
-    const confirmed = window.confirm(`Xóa “${product.product_name}” và toàn bộ phân loại khỏi dữ liệu bản mẫu?`);
+    const confirmed = window.confirm(`Xóa sản phẩm “${product.product_name}” (${product.product_id})?\nLưu ý: Theo sp_XoaSanPham, chỉ xóa được khi sản phẩm không còn phân loại hoặc hình ảnh liên kết.`);
     if (!confirmed) return;
     try {
       await api.deleteProduct(product.product_id);
       await refreshProducts();
-      showToast("Đã xóa sản phẩm khỏi dữ liệu bản mẫu.");
+      showToast("Đã xóa sản phẩm.");
     } catch (error) {
       showToast(error.message || "Không thể xóa sản phẩm.", "error");
     }
@@ -330,8 +377,9 @@ $("#product-form").addEventListener("submit", async (event) => {
   }
 
   const currentVariantId = $("#variant-id").value;
+  const isEdit = Boolean(currentVariantId);
   const existing = products.find((item) => item.variant_id === currentVariantId);
-  const generated = currentVariantId ? null : newProductIds();
+  const generated = isEdit ? null : newProductIds(products);
   const [color = null, size = null] = variantName.split("/").map((part) => part.trim());
   const product = {
     product_id: $("#product-id").value || generated.productId,
@@ -352,10 +400,10 @@ $("#product-form").addEventListener("submit", async (event) => {
   };
 
   try {
-    await api.saveProduct(product);
+    await api.saveProduct(product, { isEdit });
     await refreshProducts();
     closeModal();
-    showToast(currentVariantId ? "Đã cập nhật sản phẩm trong dữ liệu bản mẫu." : "Đã thêm sản phẩm và phân loại vào dữ liệu bản mẫu.");
+    showToast(isEdit ? "Đã cập nhật sản phẩm và phân loại." : "Đã thêm sản phẩm và phân loại.");
   } catch (error) {
     errorBox.textContent = error.message || "Không thể lưu sản phẩm.";
     errorBox.classList.remove("hidden");
@@ -384,7 +432,7 @@ $("#export-report").addEventListener("click", async () => {
     link.download = "shopeedb-doanh-thu-cua-hang.csv";
     link.click();
     URL.revokeObjectURL(link.href);
-    showToast("Đã tải báo cáo bản mẫu.");
+    showToast("Đã tải báo cáo doanh thu (.csv).");
   } catch (error) {
     showToast(error.message || "Không thể xuất báo cáo.", "error");
   }
@@ -405,6 +453,7 @@ sevenDaysAgo.setDate(today.getDate() - 6);
 $("#report-from-date").value = dateInputValue(sevenDaysAgo);
 $("#report-to-date").value = dateInputValue(today);
 
+await updateConnectionStatus();
 await loadProductOptions();
 await refreshProducts();
 await loadReport();

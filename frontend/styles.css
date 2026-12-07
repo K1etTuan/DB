@@ -47,6 +47,10 @@ button { cursor: pointer; }
 .sidebar-note p { margin: 6px 0 11px; color: #85879a; font-size: 10px; line-height: 1.5; }
 .mock-badge { display: inline-flex; align-items: center; gap: 5px; padding: 4px 7px; border-radius: 4px; color: #766ccf; background: #efedff; font-size: 8px; font-weight: 700; letter-spacing: .45px; }
 .mock-badge i,.connection-status i { width: 6px; height: 6px; border-radius: 50%; background: #8679ed; }
+.mock-badge.live { color: #1f8762; background: #e8f7f1; }
+.mock-badge.live i { background: #22a981; }
+.mock-badge.offline { color: #bf4754; background: #fff0f1; }
+.mock-badge.offline i { background: #e46672; }
 .sidebar-bottom { display: flex; align-items: center; gap: 10px; padding: 17px 2px 0; margin-top: 15px; border-top: 1px solid #f0f1f5; }
 .user-avatar,.top-avatar { width: 33px; height: 33px; display: grid; place-items: center; border-radius: 50%; color: #6358e8; background: #eeeaff; font-size: 10px; font-weight: 700; }
 .icon-button { position: relative; display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid #eceef4; border-radius: 8px; color: #777a8f; background: #fff; font-size: 18px; }
@@ -61,6 +65,10 @@ button { cursor: pointer; }
 .topbar-actions { display: flex; align-items: center; gap: 17px; }
 .connection-status { display: inline-flex; align-items: center; gap: 7px; color: #787a8d; font-size: 10px; }
 .connection-status i { background: #f0a64f; }
+.connection-status.connected { color: #228966; }
+.connection-status.connected i { background: #22a981; }
+.connection-status.offline { color: #bf4754; }
+.connection-status.offline i { background: #e46672; }
 .notification-button { border: 0; color: #77798c; font-size: 18px; }
 .notification-dot { position: absolute; top: 7px; right: 7px; width: 5px; height: 5px; border: 1px solid white; border-radius: 50%; background: #f05e69; }
 .top-avatar { width: 30px; height: 30px; }
