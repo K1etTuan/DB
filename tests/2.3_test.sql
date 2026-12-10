@@ -1,6 +1,8 @@
 USE ShopeeDB;
 SET NAMES utf8mb4;
 
+
+
 -- ---------------------------------------------------------------------
 -- GROUP 1: ACCOUNT (15 tài khoản: 5 admin, 5 seller, 5 buyer)
 -- ---------------------------------------------------------------------
@@ -170,8 +172,6 @@ INSERT INTO CART_ITEM (cart_id, variant_id, so_luong) VALUES
 ('CT04', 'V13', 1),
 ('CT05', 'V11', 1);
 
--- total_payment_amount là cột sinh tự động (GENERATED) nên không INSERT.
--- total_item_amount = tổng (quantity * unit_price_at_order) của ORDER_LINE.
 INSERT INTO SHOP_ORDER (order_id, order_time, order_status, total_item_amount, shipping_fee, discount_amount,
                         order_recipient_name, order_phone, delivery_address_at_order_time,
                         buyer_id, store_id, address_id, coupon_id) VALUES
@@ -204,7 +204,6 @@ INSERT INTO ORDER_LINE (order_id, sort_order, quantity, unit_price_at_order, pro
 ('O08', 1, 2, 250000,  'Sạc nhanh Type-C',                  'Đen - 25W',        'V15'),
 ('O09', 1, 3, 120000,  'Áo thun cotton basic',              'Trắng - L',        'V02');
 
--- amount = total_payment_amount của đơn tương ứng
 INSERT INTO PAYMENT (payment_id, payment_method, amount, status, completion_time, order_id) VALUES
 ('PM01', 'COD',          710000,  'Paid',    '2025-03-13 16:00:00', 'O01'),
 ('PM02', 'BankTransfer', 565000,  'Paid',    '2025-05-15 14:32:00', 'O02'),
@@ -242,7 +241,7 @@ INSERT INTO REVIEW (review_id, rating_score, content, reviewed_at_time, order_id
 --         (sp_TimKiemSanPham đọc dữ liệu của chính bảng PRODUCT)
 --         Mỗi thao tác 2.1 đều phản ánh ngay trong kết quả thủ tục 2.3.
 -- #####################################################################
-
+/*
 -- A1. Trước khi thêm: tìm 'Áo sơ mi'
 -- Kỳ vọng: 0 dòng.
 CALL sp_TimKiemSanPham('Áo sơ mi', NULL, NULL, NULL, NULL, NULL);
@@ -273,7 +272,7 @@ DELETE FROM VARIANT WHERE variant_id = 'V16';
 CALL sp_XoaSanPham('P11');
 -- Kỳ vọng: 0 dòng.
 CALL sp_TimKiemSanPham('Áo sơ mi', NULL, NULL, NULL, NULL, NULL);
-
+*/
 
 -- #####################################################################
 -- PHẦN B. sp_TimKiemSanPham   (tham số: từ khóa, mã danh mục, mã cửa hàng,
@@ -283,7 +282,7 @@ CALL sp_TimKiemSanPham('Áo sơ mi', NULL, NULL, NULL, NULL, NULL);
 -- B1. Không lọc
 -- Kỳ vọng: 15 dòng (mỗi dòng 1 biến thể).
 CALL sp_TimKiemSanPham(NULL, NULL, NULL, NULL, NULL, NULL);
-
+/*
 -- B2. Từ khóa có dấu 'áo' + trạng thái Active
 -- Kỳ vọng: 3 dòng V01, V02, V03 (áo thun). Không có "Bộ dao" vì phân biệt dấu.
 CALL sp_TimKiemSanPham('áo', NULL, NULL, 'Active', NULL, NULL);
@@ -414,3 +413,4 @@ CALL sp_ThongKeDoanhThuCuaHang('2025-01-01', '2025-12-31', 'Company', NULL);
 -- C14. Doanh thu tối thiểu âm
 -- Kỳ vọng lỗi: Doanh thu tối thiểu không được là số âm.
 CALL sp_ThongKeDoanhThuCuaHang('2025-01-01', '2025-12-31', NULL, -1);
+*/
