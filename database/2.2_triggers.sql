@@ -1,6 +1,5 @@
 USE ShopeeDB;
 
--- Xoa trigger cu cua phan 2.2 neu da ton tai (tranh loi trung ten khi chay lai)
 DROP TRIGGER IF EXISTS trg_order_line_check_insert;
 DROP TRIGGER IF EXISTS trg_order_line_check_update;
 DROP TRIGGER IF EXISTS trg_order_line_check_delete;
@@ -12,15 +11,6 @@ DROP TRIGGER IF EXISTS trg_shop_order_after_update;
 
 DELIMITER $$
 
--- NHOM A: TRIGGER KIEM TRA RANG BUOC NGU NGHIA / NGHIEP VU (BEFORE)
--- (Bo sung day du va khong trung lap voi 1.1Semantic_constraints_trigger.sql)
-
-
--- 1. Kiem tra rang buoc ngu nghia khi them chi tiet don hang (ORDER_LINE)
---    - Don hang phai ton tai va dang o trang thai 'Pending'
---    - San pham (PRODUCT), phan loai (VARIANT) va cua hang (STORE) phai 'Active'
---    - Phan loai san pham phai thuoc dung cua hang nhan don hang
---    - Tong so luong cong don cua cung phan loai trong don <= ton kho
 CREATE TRIGGER trg_order_line_check_insert
 BEFORE INSERT ON ORDER_LINE
 FOR EACH ROW
@@ -85,8 +75,6 @@ BEGIN
     END IF;
 END$$
 
-
--- 2. Kiem tra rang buoc ngu nghia khi cap nhat chi tiet don hang (ORDER_LINE)
 CREATE TRIGGER trg_order_line_check_update
 BEFORE UPDATE ON ORDER_LINE
 FOR EACH ROW
@@ -163,8 +151,6 @@ BEGIN
     END IF;
 END$$
 
-
--- 3. Ngan chan xoa chi tiet don hang khi don da qua trang thai Pending
 CREATE TRIGGER trg_order_line_check_delete
 BEFORE DELETE ON ORDER_LINE
 FOR EACH ROW
@@ -182,11 +168,6 @@ BEGIN
     END IF;
 END$$
 
-
--- 4. Kiem tra rang buoc khi cap nhat don hang (SHOP_ORDER)
---    - Chan doi store_id neu don da co chi tiet thuoc cua hang khac
---    - Kiem tra vong doi chuyen trang thai order_status hop le
---    - Khi chuyen Pending -> Confirmed: don phai co san pham, con Active va du ton kho
 CREATE TRIGGER trg_shop_order_check_update
 BEFORE UPDATE ON SHOP_ORDER
 FOR EACH ROW
@@ -248,12 +229,6 @@ BEGIN
     END IF;
 END$$
 
-
-
--- NHOM B: TRIGGER TINH TOAN THUOC TINH DAN XUAT VA DONG BO DU LIEU (AFTER)
-
-
--- 5. Tu dong cap nhat total_item_amount sau khi them chi tiet don hang
 CREATE TRIGGER trg_order_line_after_insert
 AFTER INSERT ON ORDER_LINE
 FOR EACH ROW
@@ -272,8 +247,6 @@ BEGIN
     WHERE order_id = NEW.order_id;
 END$$
 
-
--- 6. Tu dong cap nhat total_item_amount (va coupon) sau khi sua chi tiet don hang
 CREATE TRIGGER trg_order_line_after_update
 AFTER UPDATE ON ORDER_LINE
 FOR EACH ROW
@@ -336,8 +309,6 @@ BEGIN
     END IF;
 END$$
 
-
--- 7. Tu dong cap nhat total_item_amount (va coupon) sau khi xoa chi tiet don hang
 CREATE TRIGGER trg_order_line_after_delete
 AFTER DELETE ON ORDER_LINE
 FOR EACH ROW
@@ -371,8 +342,6 @@ BEGIN
     WHERE order_id = OLD.order_id;
 END$$
 
-
--- 8. Tu dong dong bo PAYMENT.amount va VARIANT.stock khi SHOP_ORDER cap nhat
 CREATE TRIGGER trg_shop_order_after_update
 AFTER UPDATE ON SHOP_ORDER
 FOR EACH ROW
